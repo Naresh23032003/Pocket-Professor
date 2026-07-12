@@ -2,6 +2,7 @@
 // functions — the client never holds an LLM key (spec §1).
 import { applyReview } from "./fsrs";
 import { supabase } from "./supabase";
+import { fetchTranscript } from "./youtube";
 import type {
   Card,
   CardState,
@@ -143,7 +144,11 @@ export async function transcribeAudio(uri: string): Promise<string> {
   return (data as { text: string }).text;
 }
 
-/** Create a sources row and kick off server-side ingestion. */
+/**
+ * Create a sources row and kick off server-side ingestion. For YouTube we
+ * fetch the transcript on-device first (datacenter IPs get bot-blocked by
+ * YouTube; phones don't) and store it so the edge function can skip fetching.
+ */
 export async function addSource(args: {
   userId: string;
   trackId: string;
@@ -151,6 +156,11 @@ export async function addSource(args: {
   title: string;
   url: string;
 }): Promise<Source> {
+  let rawText: string | null = null;
+  if (args.kind === "youtube") {
+    rawText = await fetchTranscript(args.url); // null → server-side fallback
+  }
+
   const { data, error } = await supabase
     .from("sources")
     .insert({
@@ -159,6 +169,7 @@ export async function addSource(args: {
       kind: args.kind,
       title: args.title,
       url: args.url,
+      raw_text: rawText,
     })
     .select()
     .single();

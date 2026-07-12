@@ -28,28 +28,43 @@ export async function chat(
   user: string,
   opts: ChatOptions,
 ): Promise<string> {
-  const res = await fetch(`${GROQ_BASE}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey()}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: opts.model,
-      temperature: opts.temperature ?? 0,
-      max_tokens: opts.maxTokens ?? 4096,
-      response_format: opts.json ? { type: "json_object" } : undefined,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Groq ${opts.model} failed: ${res.status} ${await res.text()}`);
+  // Free-tier TPM limits are easy to hit when chunks arrive back-to-back;
+  // honor Groq's suggested wait and retry instead of failing the ingest.
+  const maxAttempts = 4;
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(`${GROQ_BASE}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        temperature: opts.temperature ?? 0,
+        max_tokens: opts.maxTokens ?? 4096,
+        response_format: opts.json ? { type: "json_object" } : undefined,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }),
+    });
+    if (res.ok) {
+      const body = await res.json();
+      return body.choices[0].message.content as string;
+    }
+    const text = await res.text();
+    if (res.status === 429 && attempt < maxAttempts) {
+      const suggested = text.match(/try again in ([\d.]+)s/i);
+      const waitMs = Math.min(
+        60_000,
+        suggested ? (parseFloat(suggested[1]) + 1) * 1000 : attempt * 15_000,
+      );
+      await new Promise((r) => setTimeout(r, waitMs));
+      continue;
+    }
+    throw new Error(`Groq ${opts.model} failed: ${res.status} ${text}`);
   }
-  const body = await res.json();
-  return body.choices[0].message.content as string;
 }
 
 /** Transcribe audio with Groq Whisper. Accepts the raw file blob. */

@@ -113,10 +113,11 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, card_count: cards.length });
   } catch (err) {
+    const detail = err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300);
     const reason =
       err instanceof IngestError
         ? err.message
-        : "Something went wrong while processing this source. Please try again.";
+        : `Something went wrong while processing this source. (${detail})`;
     console.error("ingest failed", source_id, err);
     await admin
       .from("sources")
@@ -163,40 +164,131 @@ function chunkText(text: string, size: number): string[] {
   return chunks;
 }
 
-/** Fetch official captions for a YouTube URL (no API key; parses the watch page). */
+interface CaptionTrack {
+  baseUrl: string;
+  languageCode?: string;
+  kind?: string; // "asr" = auto-generated
+}
+
+/**
+ * Fetch captions for a YouTube URL. Primary: the Innertube player API with an
+ * Android client context (works from datacenter IPs where the watch page
+ * doesn't). Fallback: watch-page scrape.
+ */
 async function fetchYoutubeTranscript(url: string | null): Promise<string> {
   if (!url) throw new IngestError("No URL was provided for this video.");
-  const page = await fetch(url, {
-    headers: { "User-Agent": "Mozilla/5.0" },
-  }).then((r) => r.text());
+  const videoId = extractVideoId(url);
+  if (!videoId) throw new IngestError("That doesn't look like a YouTube video link.");
 
-  const trackMatch = page.match(/"captionTracks":(\[.*?\])/);
-  if (!trackMatch) {
+  let tracks = await innertubeCaptionTracks(videoId);
+  if (!tracks?.length) tracks = await watchPageCaptionTracks(url);
+  if (!tracks?.length) {
     throw new IngestError(
-      "This video has no captions we can read. Try one with captions, or upgrade for full transcription.",
+      "We couldn't pull captions for this video from our servers. Add it from the app on your phone instead — that route works.",
     );
   }
-  const tracks = JSON.parse(trackMatch[1].replace(/\\u0026/g, "&"));
-  const track =
-    tracks.find((t: { languageCode: string }) => t.languageCode?.startsWith("en")) ??
-    tracks[0];
-  const xml = await fetch(track.baseUrl).then((r) => r.text());
 
-  // Timedtext XML → "[mm:ss] line" transcript.
+  // Prefer human English captions, then auto-generated English, then anything.
+  const track =
+    tracks.find((t) => t.languageCode?.startsWith("en") && t.kind !== "asr") ??
+    tracks.find((t) => t.languageCode?.startsWith("en")) ??
+    tracks[0];
+
+  const sep = track.baseUrl.includes("?") ? "&" : "?";
+  const res = await fetch(`${track.baseUrl}${sep}fmt=json3`);
+  if (!res.ok) {
+    throw new IngestError("YouTube wouldn't hand over the captions. Try again in a minute.");
+  }
+  return parseCaptions(await res.text()).join("\n");
+}
+
+/** Handles both json3 (events/segs) and srv3 timedtext XML (<p t="ms">…</p>). */
+function parseCaptions(payload: string): string[] {
   const lines: string[] = [];
-  for (const m of xml.matchAll(/<text start="([\d.]+)"[^>]*>(.*?)<\/text>/gs)) {
-    const secs = Math.floor(parseFloat(m[1]));
-    const stamp = `[${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}]`;
-    const text = m[2]
+  const push = (ms: number, raw: string) => {
+    const text = raw
       .replace(/&amp;/g, "&")
       .replace(/&#39;/g, "'")
       .replace(/&quot;/g, '"')
       .replace(/&lt;/g, "<")
       .replace(/&gt;/g, ">")
-      .replace(/<[^>]+>/g, "");
-    if (text.trim()) lines.push(`${stamp} ${text.trim()}`);
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!text) return;
+    const secs = Math.floor(ms / 1000);
+    lines.push(`[${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}] ${text}`);
+  };
+
+  const trimmed = payload.trim();
+  if (trimmed.startsWith("{")) {
+    try {
+      const data = JSON.parse(trimmed);
+      for (const ev of data.events ?? []) {
+        push(
+          ev.tStartMs ?? 0,
+          (ev.segs ?? []).map((s: { utf8?: string }) => s.utf8 ?? "").join(""),
+        );
+      }
+    } catch {
+      // fall through with whatever parsed
+    }
+    return lines;
   }
-  return lines.join("\n");
+  for (const m of trimmed.matchAll(/<p[^>]*\bt="(\d+)"[^>]*>(.*?)<\/p>/gs)) {
+    push(Number(m[1]), m[2].replace(/<[^>]+>/g, " "));
+  }
+  return lines;
+}
+
+function extractVideoId(url: string): string | null {
+  const m =
+    url.match(/[?&]v=([\w-]{11})/) ??
+    url.match(/youtu\.be\/([\w-]{11})/) ??
+    url.match(/\/(?:shorts|embed|live)\/([\w-]{11})/);
+  return m ? m[1] : null;
+}
+
+async function innertubeCaptionTracks(videoId: string): Promise<CaptionTrack[] | null> {
+  try {
+    const res = await fetch(
+      "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 11)",
+        },
+        body: JSON.stringify({
+          context: {
+            client: {
+              clientName: "ANDROID",
+              clientVersion: "20.10.38",
+              androidSdkVersion: 30,
+              hl: "en",
+            },
+          },
+          videoId,
+        }),
+      },
+    );
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function watchPageCaptionTracks(url: string): Promise<CaptionTrack[] | null> {
+  try {
+    const page = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } }).then(
+      (r) => r.text(),
+    );
+    const m = page.match(/"captionTracks":(\[.*?\])/);
+    return m ? JSON.parse(m[1].replace(/\\u0026/g, "&")) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Download a PDF from storage and extract its text. */

@@ -1,7 +1,7 @@
-{
+﻿{
   "expo": {
     "name": "Pocket Professor",
-    "slug": "pocketprof",
+    "slug": "pocket-professor",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -24,7 +24,10 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "web": {
@@ -48,6 +51,14 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "b48f8158-a9d3-41f0-b983-3188ad8ee73e"
+      }
+    },
+    "owner": "naresh23s-team"
   }
 }
+
