@@ -8,12 +8,14 @@
     "scheme": "pocketprof",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.naresh.pocketprof",
       "icon": "./assets/expo.icon",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Pocket Professor uses the microphone so you can answer quiz questions out loud."
       }
     },
     "android": {
+      "package": "com.naresh.pocketprof",
       "adaptiveIcon": {
         "backgroundColor": "#FAF9F6",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -21,7 +23,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -38,7 +42,8 @@
         }
       ],
       "expo-audio",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

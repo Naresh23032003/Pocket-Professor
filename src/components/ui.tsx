@@ -14,6 +14,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "../hooks/use-colors";
 import { radius, spacing, touchTarget, type } from "../lib/theme";
 
+/**
+ * Screen shell: safe-area aware, and content is capped at a readable width
+ * and centered, so the layout adapts from small phones to tablets/web.
+ */
 export function Screen({
   children,
   style,
@@ -22,18 +26,53 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <View
-      style={[
-        {
-          flex: 1,
-          backgroundColor: colors.background,
-          paddingHorizontal: spacing.screen,
-          paddingTop: insets.top + spacing.md,
-          paddingBottom: insets.bottom,
-        },
-        style,
-      ]}
+      style={{
+        flex: 1,
+        backgroundColor: colors.background,
+        alignItems: "center",
+        paddingTop: insets.top + spacing.md,
+        paddingBottom: insets.bottom,
+      }}
     >
-      {children}
+      <View
+        style={[
+          {
+            flex: 1,
+            width: "100%",
+            maxWidth: 560,
+            paddingHorizontal: spacing.screen,
+          },
+          style,
+        ]}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** Thin, quiet progress bar (quiz header). */
+export function ProgressBar({ value }: { value: number }) {
+  const colors = useColors();
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
+      style={{
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: colors.border,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          height: "100%",
+          width: `${Math.min(100, Math.max(0, value * 100))}%`,
+          borderRadius: 2,
+          backgroundColor: colors.accent,
+        }}
+      />
     </View>
   );
 }

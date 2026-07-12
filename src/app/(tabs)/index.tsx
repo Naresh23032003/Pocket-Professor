@@ -48,7 +48,10 @@ export default function Today() {
         <Surface style={{ gap: spacing.md }}>
           {hasWork ? (
             <>
-              <Body style={{ fontSize: 20, fontWeight: "600" }}>
+              <Body style={{ fontSize: 28, fontWeight: "600" }}>
+                {queue!.cards.length} card{queue!.cards.length === 1 ? "" : "s"} today
+              </Body>
+              <Body secondary>
                 {queue!.dueCount} review{queue!.dueCount === 1 ? "" : "s"} ·{" "}
                 {queue!.newCount} new · about {queue!.estimatedMinutes} min
               </Body>

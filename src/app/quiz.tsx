@@ -2,9 +2,16 @@
 // No timer pressure, no hearts, no lives.
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 import { MicButton } from "@/components/mic-button";
-import { Body, Chip, PPButton, Screen, Surface } from "@/components/ui";
+import { Body, Chip, PPButton, ProgressBar, Screen, Surface } from "@/components/ui";
 import { useColors } from "@/hooks/use-colors";
 import { useQuizSession } from "@/hooks/use-quiz-session";
 import {
@@ -27,6 +34,13 @@ const RATING_LABELS: Record<Rating, string> = {
 };
 
 export default function Quiz() {
+  // Gate before any session hooks run: `today` must exist below.
+  const { today } = useAppStore();
+  if (!today) return <Screen />;
+  return <QuizInner />;
+}
+
+function QuizInner() {
   const colors = useColors();
   const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string; sourceId?: string }>();
@@ -89,7 +103,7 @@ export default function Quiz() {
     setOfferReminder(false);
   }
 
-  if (!today) return <Screen />;
+  if (!today) return <Screen />; // gate above guarantees this; narrows the type
 
   // ---------- Done ----------
   if (session.phase === "done") {
@@ -132,15 +146,22 @@ export default function Quiz() {
 
   return (
     <Screen>
-      {/* Header: track name, position, no timers (spec §6). */}
-      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: spacing.lg }}>
+      {/* Header: track name, position, quiet progress. No timers (spec §6). */}
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: spacing.sm }}>
         <Body secondary>{track?.name ?? "Mixed"}</Body>
         <Body secondary>
           {session.index + 1} of {session.total}
           {!affectsSchedule ? ` · ${pip.freePracticeNote.toLowerCase()}` : ""}
         </Body>
       </View>
+      <View style={{ marginBottom: spacing.lg }}>
+        <ProgressBar value={session.total ? session.index / session.total : 0} />
+      </View>
 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
       <ScrollView contentContainerStyle={{ gap: spacing.lg, flexGrow: 1 }} showsVerticalScrollIndicator={false}>
         {/* Question — always on screen, spoken or not (spec §5). */}
         <Surface>
@@ -158,8 +179,16 @@ export default function Quiz() {
 
         {/* Feedback (spec §5): model answer, what was right/missing, grade chip. */}
         {fb ? (
-          <Surface style={{ gap: spacing.sm, borderColor: fb.grade.rating >= 3 ? colors.correct : colors.partial }}>
+          <Surface
+            style={{
+              gap: spacing.sm,
+              borderLeftWidth: 3,
+              borderLeftColor: fb.grade.rating >= 3 ? colors.correct : colors.partial,
+            }}
+          >
+            {/* Icon + color together — never color alone (spec §9). */}
             <Body style={{ color: fb.grade.rating >= 3 ? colors.correct : colors.partial, fontWeight: "600" }}>
+              {fb.grade.rating >= 3 ? "✓ " : fb.grade.rating === 2 ? "◐ " : "✕ "}
               {fb.grade.feedback_spoken}
             </Body>
             <Body>Answer: {session.current?.card.answer}</Body>
@@ -236,6 +265,7 @@ export default function Quiz() {
           )
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

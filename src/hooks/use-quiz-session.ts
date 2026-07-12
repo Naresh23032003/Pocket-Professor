@@ -7,6 +7,7 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from "expo-audio";
+import * as Haptics from "expo-haptics";
 import * as Speech from "expo-speech";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { commitReview, gradeAnswer, transcribeAudio } from "../lib/api";
@@ -140,6 +141,11 @@ export function useQuizSession(queue: QueueCard[], opts: QuizSessionOptions) {
       setFeedback({ grade, transcript, nextIntervalLabel, mode });
       setResults((r) => [...r, grade.rating]);
       setPhase("feedback");
+      Haptics.notificationAsync(
+        grade.rating >= 3
+          ? Haptics.NotificationFeedbackType.Success
+          : Haptics.NotificationFeedbackType.Warning,
+      ).catch(() => {});
       if (!muted && grade.feedback_spoken) {
         Speech.speak(grade.feedback_spoken, { rate: opts.profile.tts_speed });
       }
