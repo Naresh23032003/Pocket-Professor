@@ -1,0 +1,215 @@
+// Ingestion pipeline (spec §3). Client creates a `sources` row, then invokes
+// this with { source_id }; it polls/subscribes on `sources.status` for the result.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { chat, MODELS } from "../_shared/groq.ts";
+import { cardGenerationPrompt } from "../_shared/prompts.ts";
+
+const CHUNK_CHARS = 12_000; // ~3k tokens
+
+interface GeneratedCard {
+  question: string;
+  answer: string;
+  concept: string;
+  depth: number;
+  prereq_rank: number;
+}
+
+Deno.serve(async (req) => {
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
+
+  // Authenticate the caller and confirm they own the source.
+  const jwt = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
+  const { data: userData } = await admin.auth.getUser(jwt);
+  if (!userData?.user) return json({ error: "unauthorized" }, 401);
+
+  const { source_id } = await req.json();
+  const { data: source } = await admin
+    .from("sources")
+    .select("*, tracks(name)")
+    .eq("id", source_id)
+    .eq("user_id", userData.user.id)
+    .single();
+  if (!source) return json({ error: "source not found" }, 404);
+
+  await admin.from("sources").update({ status: "processing" }).eq("id", source_id);
+
+  try {
+    // 1. Get raw text.
+    let rawText = source.raw_text as string | null;
+    if (!rawText) {
+      if (source.kind === "pdf") {
+        rawText = await extractPdfText(admin, source.url);
+      } else {
+        rawText = await fetchYoutubeTranscript(source.url);
+      }
+    }
+    if (!rawText || rawText.trim().length < 200) {
+      throw new IngestError(
+        source.kind === "pdf"
+          ? "We couldn't read text from this PDF — it may be a scanned document. Vision fallback is coming soon."
+          : "This video has no captions we can read. Try one with captions, or upgrade for full transcription.",
+      );
+    }
+
+    // 2. Clean + chunk.
+    const chunks = chunkText(cleanText(rawText), CHUNK_CHARS);
+
+    // 3. LLM pass per chunk → summary section + cards.
+    const summaryParts: string[] = [];
+    const cards: GeneratedCard[] = [];
+    let rankOffset = 0;
+    for (const chunk of chunks) {
+      const { system, user } = cardGenerationPrompt(
+        source.title ?? "Untitled",
+        source.tracks?.name ?? "General",
+        chunk,
+      );
+      const raw = await chat(system, user, {
+        model: MODELS.generation,
+        temperature: 0.4,
+        json: true,
+      });
+      const parsed = JSON.parse(raw) as { summary_md: string; cards: GeneratedCard[] };
+      summaryParts.push(parsed.summary_md);
+      for (const c of parsed.cards ?? []) {
+        cards.push({ ...c, prereq_rank: rankOffset + (c.prereq_rank ?? 1) });
+      }
+      rankOffset += (parsed.cards ?? []).length;
+    }
+    if (cards.length === 0) {
+      throw new IngestError(
+        "We couldn't find enough substance here to make cards. Try a longer or more technical source.",
+      );
+    }
+
+    // 4. Insert cards as new (user reviews/trims them before they enter the queue).
+    const { error: cardErr } = await admin.from("cards").insert(
+      cards.map((c) => ({
+        user_id: source.user_id,
+        source_id: source.id,
+        track_id: source.track_id,
+        question: c.question,
+        answer: c.answer,
+        concept: c.concept,
+        depth: clamp(c.depth ?? 1, 1, 5),
+        prereq_rank: c.prereq_rank,
+        state: "new",
+      })),
+    );
+    if (cardErr) throw cardErr;
+
+    await admin
+      .from("sources")
+      .update({
+        status: "ready",
+        raw_text: rawText,
+        summary_md: summaryParts.join("\n\n"),
+        failure_reason: null,
+      })
+      .eq("id", source_id);
+
+    return json({ ok: true, card_count: cards.length });
+  } catch (err) {
+    const reason =
+      err instanceof IngestError
+        ? err.message
+        : "Something went wrong while processing this source. Please try again.";
+    console.error("ingest failed", source_id, err);
+    await admin
+      .from("sources")
+      .update({ status: "failed", failure_reason: reason })
+      .eq("id", source_id);
+    return json({ ok: false, error: reason }, 422);
+  }
+});
+
+class IngestError extends Error {}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, n));
+}
+
+function cleanText(text: string): string {
+  return text
+    .replace(/\[(music|applause|laughter)\]/gi, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function chunkText(text: string, size: number): string[] {
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + size, text.length);
+    // Break on a sentence boundary when possible.
+    if (end < text.length) {
+      const cut = text.lastIndexOf(". ", end);
+      if (cut > start + size / 2) end = cut + 1;
+    }
+    chunks.push(text.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
+
+/** Fetch official captions for a YouTube URL (no API key; parses the watch page). */
+async function fetchYoutubeTranscript(url: string | null): Promise<string> {
+  if (!url) throw new IngestError("No URL was provided for this video.");
+  const page = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0" },
+  }).then((r) => r.text());
+
+  const trackMatch = page.match(/"captionTracks":(\[.*?\])/);
+  if (!trackMatch) {
+    throw new IngestError(
+      "This video has no captions we can read. Try one with captions, or upgrade for full transcription.",
+    );
+  }
+  const tracks = JSON.parse(trackMatch[1].replace(/\\u0026/g, "&"));
+  const track =
+    tracks.find((t: { languageCode: string }) => t.languageCode?.startsWith("en")) ??
+    tracks[0];
+  const xml = await fetch(track.baseUrl).then((r) => r.text());
+
+  // Timedtext XML → "[mm:ss] line" transcript.
+  const lines: string[] = [];
+  for (const m of xml.matchAll(/<text start="([\d.]+)"[^>]*>(.*?)<\/text>/gs)) {
+    const secs = Math.floor(parseFloat(m[1]));
+    const stamp = `[${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}]`;
+    const text = m[2]
+      .replace(/&amp;/g, "&")
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/<[^>]+>/g, "");
+    if (text.trim()) lines.push(`${stamp} ${text.trim()}`);
+  }
+  return lines.join("\n");
+}
+
+/** Download a PDF from storage and extract its text. */
+async function extractPdfText(
+  admin: ReturnType<typeof createClient>,
+  storagePath: string | null,
+): Promise<string> {
+  if (!storagePath) throw new IngestError("No file was provided for this PDF.");
+  const { data, error } = await admin.storage.from("uploads").download(storagePath);
+  if (error || !data) throw new IngestError("We couldn't download this PDF from storage.");
+  const { extractText } = await import("npm:unpdf@0.11.0");
+  const { text } = await extractText(new Uint8Array(await data.arrayBuffer()), {
+    mergePages: true,
+  });
+  return text;
+}
