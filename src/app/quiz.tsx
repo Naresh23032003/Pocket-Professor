@@ -1,5 +1,6 @@
 // Quiz screen (spec §5, §6): the voice loop with a text twin for everything.
 // No timer pressure, no hearts, no lives.
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -187,10 +188,17 @@ function QuizInner() {
             }}
           >
             {/* Icon + color together, never color alone (spec §9). */}
-            <Body style={{ color: fb.grade.rating >= 3 ? colors.correct : colors.partial, fontWeight: "600" }}>
-              {fb.grade.rating >= 3 ? "✓ " : fb.grade.rating === 2 ? "◐ " : "✕ "}
-              {fb.grade.feedback_spoken}
-            </Body>
+            <View style={{ flexDirection: "row", gap: spacing.xs, alignItems: "flex-start" }}>
+              <Ionicons
+                name={fb.grade.rating >= 3 ? "checkmark-circle" : fb.grade.rating === 2 ? "contrast" : "close-circle"}
+                size={18}
+                color={fb.grade.rating >= 3 ? colors.correct : colors.partial}
+                style={{ marginTop: 2 }}
+              />
+              <Body style={{ flex: 1, color: fb.grade.rating >= 3 ? colors.correct : colors.partial, fontWeight: "600" }}>
+                {fb.grade.feedback_spoken}
+              </Body>
+            </View>
             <Body>Answer: {session.current?.card.answer}</Body>
             {fb.grade.missing ? <Body secondary>Missed: {fb.grade.missing}</Body> : null}
             {fb.nextIntervalLabel ? (

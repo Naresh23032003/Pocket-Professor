@@ -1,10 +1,13 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
-import { Text } from "react-native";
+import type { ColorValue } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 
-function icon(glyph: string) {
-  return ({ focused }: { focused: boolean }) => (
-    <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.45 }}>{glyph}</Text>
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
+
+function icon(name: IconName) {
+  return ({ color, size }: { color: ColorValue; size: number }) => (
+    <Ionicons name={name} size={size} color={color} />
   );
 }
 
@@ -22,11 +25,11 @@ export default function TabsLayout() {
         },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: icon("📖") }} />
-      <Tabs.Screen name="library" options={{ title: "Library", tabBarIcon: icon("🗂️") }} />
-      <Tabs.Screen name="add" options={{ title: "Add", tabBarIcon: icon("＋") }} />
-      <Tabs.Screen name="stats" options={{ title: "Stats", tabBarIcon: icon("📈") }} />
-      <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: icon("⚙️") }} />
+      <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: icon("today-outline") }} />
+      <Tabs.Screen name="library" options={{ title: "Library", tabBarIcon: icon("library-outline") }} />
+      <Tabs.Screen name="add" options={{ title: "Add", tabBarIcon: icon("add-circle-outline") }} />
+      <Tabs.Screen name="stats" options={{ title: "Stats", tabBarIcon: icon("stats-chart-outline") }} />
+      <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: icon("settings-outline") }} />
     </Tabs>
   );
 }

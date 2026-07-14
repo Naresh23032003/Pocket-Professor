@@ -1,5 +1,6 @@
 // The mic is the largest element on the quiz screen (spec §9).
 // States: idle (solid accent), held (pulsing ring), processing (spinner).
+import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef } from "react";
 import {
@@ -96,7 +97,7 @@ export function MicButton({
           {state === "processing" ? (
             <ActivityIndicator color="#FFFFFF" size="large" />
           ) : (
-            <Text style={{ fontSize: 36 }}>🎙️</Text>
+            <Ionicons name="mic" size={40} color="#FFFFFF" />
           )}
         </Pressable>
       </Animated.View>

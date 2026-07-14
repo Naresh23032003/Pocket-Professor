@@ -1,4 +1,4 @@
-# Pocket Professor 🎓
+# Pocket Professor
 
 **A voice-first learning companion.** Feed it YouTube videos and PDFs, and it turns them into notes and flashcards, schedules reviews with spaced repetition (FSRS), and quizzes you **out loud** in short daily sessions. A professor you talk to, who never lets you forget.
 
@@ -20,14 +20,14 @@ or, for a linked thumbnail:
   [![Watch the demo](docs/demo-thumbnail.png)](https://youtu.be/YOUR_VIDEO_ID)
 -->
 
-> 📹 **Demo video coming soon.** A 60 second walkthrough of ingestion, the daily queue, and the spoken quiz loop.
+> **Demo video coming soon.** A 60 second walkthrough of ingestion, the daily queue, and the spoken quiz loop.
 
 ## Why it's different
 
 Turning videos into flashcards is a commodity. Pocket Professor is built around two things the others don't have:
 
-- 🎙️ **A hands-free spoken quiz loop.** Pip (your pocket professor) asks, you answer by voice, an LLM grades the substance of what you said and speaks back one line of feedback. Revise while walking, cooking, or commuting.
-- 🧘 **A calm, non-nagging personality.** At most one notification per day, no streak fire, no guilt, no "last chance!" Spaced repetition means a missed day costs nothing, and the app is designed around that truth.
+- **A hands-free spoken quiz loop.** Pip (your pocket professor) asks, you answer by voice, an LLM grades the substance of what you said and speaks back one line of feedback. Revise while walking, cooking, or commuting.
+- **A calm, non-nagging personality.** At most one notification per day, no streak fire, no guilt, no "last chance!" Spaced repetition means a missed day costs nothing, and the app is designed around that truth.
 
 ## Features
 
