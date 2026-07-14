@@ -1,5 +1,5 @@
 // Data access + edge-function calls. All Groq usage goes through edge
-// functions — the client never holds an LLM key (spec §1).
+// functions; the client never holds an LLM key (spec §1).
 import { applyReview } from "./fsrs";
 import { supabase } from "./supabase";
 import { fetchTranscript } from "./youtube";

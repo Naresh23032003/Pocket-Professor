@@ -1,5 +1,5 @@
 // Settings (spec §6): limits, session length, voice + speed, notifications,
-// answer mode. Subscription (RevenueCat) is post-MVP — placeholder row only.
+// answer mode. Subscription (RevenueCat) is post-MVP; placeholder row only.
 import { useState } from "react";
 import { ScrollView, Switch, View } from "react-native";
 import { Body, Chip, PPButton, Screen, Surface, Title } from "@/components/ui";

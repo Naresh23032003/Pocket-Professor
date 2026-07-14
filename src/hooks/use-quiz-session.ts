@@ -86,7 +86,7 @@ export function useQuizSession(queue: QueueCard[], opts: QuizSessionOptions) {
   const startRecording = useCallback(async () => {
     const perm = await AudioModule.requestRecordingPermissionsAsync();
     if (!perm.granted) {
-      setSttNotice("Microphone is off for this app — you can type instead.");
+      setSttNotice("Microphone is off for this app. You can type instead.");
       return;
     }
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -108,7 +108,7 @@ export function useQuizSession(queue: QueueCard[], opts: QuizSessionOptions) {
         );
         await presentFeedback(grade, transcript, mode);
       } catch {
-        // Grading unavailable — fail soft to self-grading (spec §5).
+        // Grading unavailable; fail soft to self-grading (spec §5).
         await presentFeedback(
           { rating: 2, feedback_spoken: pip.gradeFail, missing: "" },
           transcript,
@@ -135,7 +135,7 @@ export function useQuizSession(queue: QueueCard[], opts: QuizSessionOptions) {
             graderFeedback: grade.feedback_spoken,
           });
         } catch {
-          setError("Saved locally failed — this review may not sync.");
+          setError("Saved locally failed. This review may not sync.");
         }
       }
       setFeedback({ grade, transcript, nextIntervalLabel, mode });
@@ -200,7 +200,7 @@ export function useQuizSession(queue: QueueCard[], opts: QuizSessionOptions) {
   // Grade override chip row: Again / Hard / Good / Easy (spec §5 FEEDBACK).
   // Rewrites card_state from the pre-review snapshot is out of scope for v1;
   // instead we re-apply on top only when the user changes the grade before
-  // advancing — acceptable because override happens within seconds.
+  // advancing; acceptable because override happens within seconds.
   const overrideGrade = useCallback(
     async (rating: Rating) => {
       if (!current || !feedback || feedback.grade.rating === rating) return;

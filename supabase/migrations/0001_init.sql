@@ -1,4 +1,4 @@
--- Pocket Professor — initial schema (spec §2)
+-- Pocket Professor: initial schema (spec §2)
 
 -- Users come from Supabase auth; this holds app settings.
 create table profiles (
@@ -123,7 +123,7 @@ create policy "own cards" on cards
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own card_state" on card_state
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
--- reviews: insert + read only. Append-only log — no update/delete policy exists.
+-- reviews: insert + read only. Append-only log; no update/delete policy exists.
 create policy "read own reviews" on reviews for select using (auth.uid() = user_id);
 create policy "append own reviews" on reviews for insert with check (auth.uid() = user_id);
 -- catalog: world-readable, admin-managed via service role only.

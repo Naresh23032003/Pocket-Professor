@@ -1,6 +1,6 @@
 // Daily queue construction (spec §4). Pure function, unit-testable.
 //
-// 1. Due cards first — overdue-longest first, round-robin across tracks.
+// 1. Due cards first: overdue-longest first, round-robin across tracks.
 // 2. Then new cards up to (daily limit − new seen today), by track priority
 //    score, then prereq_rank within source (foundations before advanced).
 // 3. Cap at ~session_target_minutes (≈20s/card); report the overflow count
@@ -17,7 +17,7 @@ export interface QueueCard {
 
 export interface DailyQueue {
   cards: QueueCard[];
-  /** Cards due today but beyond the session cap — "and N more". */
+  /** Cards due today but beyond the session cap: "and N more". */
   overflow: number;
   dueCount: number;
   newCount: number;
@@ -123,7 +123,7 @@ export function buildDailyQueue(
 
 /**
  * Pick cards for free practice: random, and the caller must NOT write any
- * FSRS update or review row for these (spec §4 — "doesn't affect your schedule").
+ * FSRS update or review row for these (spec §4, "doesn't affect your schedule").
  */
 export function pickFreePractice(cards: Card[], count = 10): Card[] {
   const pool = cards.filter((c) => c.state !== "suspended" && c.state !== "new");

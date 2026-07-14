@@ -89,7 +89,7 @@ export async function onSessionCompleted(): Promise<void> {
 
 /**
  * Call on app open when yesterday had a reminder but no session. After 5
- * consecutive ignores, drop to weekly digest — and tell the user in-app.
+ * consecutive ignores, drop to weekly digest, and tell the user in-app.
  * Returns true when auto-quieting just happened (show pip.autoQuietedNotice).
  */
 export async function recordIgnoredReminder(profile: Profile): Promise<boolean> {

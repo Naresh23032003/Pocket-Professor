@@ -64,7 +64,7 @@ function QuizInner() {
         .slice(0, today.profile.daily_new_card_limit)
         .map((card) => ({ card, state: today.states.get(card.id) ?? null, isNew: true }));
     }
-    // Free practice — random, never touches the schedule (§4).
+    // Free practice: random, never touches the schedule (§4).
     const pool =
       mode === "source" && params.sourceId
         ? today.cards.filter((c) => c.source_id === params.sourceId)
@@ -118,7 +118,7 @@ function QuizInner() {
         {offerReminder ? (
           <Surface style={{ gap: spacing.sm }}>
             <Body>{pip.notificationOffer}</Body>
-            <PPButton label="Yes — remind me at 9:00" variant="secondary" onPress={acceptReminder} />
+            <PPButton label="Yes, remind me at 9:00" variant="secondary" onPress={acceptReminder} />
             <PPButton label="No thanks" variant="quiet" onPress={() => setOfferReminder(false)} />
           </Surface>
         ) : null}
@@ -163,7 +163,7 @@ function QuizInner() {
         style={{ flex: 1 }}
       >
       <ScrollView contentContainerStyle={{ gap: spacing.lg, flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-        {/* Question — always on screen, spoken or not (spec §5). */}
+        {/* Question: always on screen, spoken or not (spec §5). */}
         <Surface>
           <Body style={{ fontSize: 20, fontWeight: "600" }}>
             {session.current?.card.question}
@@ -186,7 +186,7 @@ function QuizInner() {
               borderLeftColor: fb.grade.rating >= 3 ? colors.correct : colors.partial,
             }}
           >
-            {/* Icon + color together — never color alone (spec §9). */}
+            {/* Icon + color together, never color alone (spec §9). */}
             <Body style={{ color: fb.grade.rating >= 3 ? colors.correct : colors.partial, fontWeight: "600" }}>
               {fb.grade.rating >= 3 ? "✓ " : fb.grade.rating === 2 ? "◐ " : "✕ "}
               {fb.grade.feedback_spoken}

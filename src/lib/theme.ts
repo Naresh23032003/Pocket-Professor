@@ -7,9 +7,9 @@ export const palette = {
     text: "#1C1B1A", // near-black
     textSecondary: "#6E6A64",
     border: "#E5E2DC", // hairline
-    accent: "#0F6E56", // deep teal — primary actions + progress
+    accent: "#0F6E56", // deep teal, primary actions + progress
     accentSoft: "#E3EFEA",
-    pip: "#7C6BAE", // soft purple — Pip's identity
+    pip: "#7C6BAE", // soft purple, Pip's identity
     pipSoft: "#EFECF7",
     correct: "#2E7D4F",
     partial: "#B07C1F",

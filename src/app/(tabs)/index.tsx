@@ -100,7 +100,7 @@ export default function Today() {
               <Body style={{ fontWeight: "600" }}>{track.name}</Body>
               <Body secondary>
                 {trackCards.length === 0
-                  ? "No cards yet — add a source"
+                  ? "No cards yet. Add a source"
                   : `${mastered}/${trackCards.length} in long-term review · ${pct}%`}
               </Body>
             </Surface>

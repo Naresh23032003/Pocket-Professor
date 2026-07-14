@@ -43,10 +43,10 @@ Deno.serve(async (req) => {
       missing: String(parsed.missing ?? ""),
     };
   } catch {
-    // Grader glitched — fail soft, let the user self-grade.
+    // Grader glitched; fail soft, let the user self-grade.
     result = {
       rating: 2,
-      feedback_spoken: "I couldn't grade that one — check the answer and grade yourself.",
+      feedback_spoken: "I couldn't grade that one. Check the answer and grade yourself.",
       missing: "",
     };
   }

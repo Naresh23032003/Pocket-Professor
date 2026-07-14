@@ -102,7 +102,7 @@ export function MicButton({
       </Animated.View>
       <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
         {state === "held"
-          ? "Listening — release to submit"
+          ? "Listening, release to submit"
           : state === "processing"
             ? "Thinking…"
             : "Hold to answer"}

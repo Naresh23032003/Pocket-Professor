@@ -43,7 +43,7 @@ export default function Add() {
         url: url.trim(),
       });
       setUrl("");
-      setNotice("Got it — Pip is reading. Check the Library for progress.");
+      setNotice("Got it. Pip is reading. Check the Library for progress.");
     } catch {
       setNotice("That didn't go through. Check the link and try again.");
     } finally {
@@ -72,7 +72,7 @@ export default function Add() {
         title: asset.name,
         url: path,
       });
-      setNotice("Got it — Pip is reading. Check the Library for progress.");
+      setNotice("Got it. Pip is reading. Check the Library for progress.");
     } catch {
       setNotice("Upload failed. Try again on a steadier connection.");
     } finally {
@@ -94,7 +94,7 @@ export default function Add() {
         title: item.title ?? "Untitled",
         url: item.url,
       });
-      setNotice(`Added "${item.title}" — Pip is reading.`);
+      setNotice(`Added "${item.title}". Pip is reading.`);
     } finally {
       setBusy(false);
     }

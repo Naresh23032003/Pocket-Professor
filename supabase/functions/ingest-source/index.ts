@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     if (!rawText || rawText.trim().length < 200) {
       throw new IngestError(
         source.kind === "pdf"
-          ? "We couldn't read text from this PDF — it may be a scanned document. Vision fallback is coming soon."
+          ? "We couldn't read text from this PDF. It may be a scanned document. Vision fallback is coming soon."
           : "This video has no captions we can read. Try one with captions, or upgrade for full transcription.",
       );
     }
@@ -184,7 +184,7 @@ async function fetchYoutubeTranscript(url: string | null): Promise<string> {
   if (!tracks?.length) tracks = await watchPageCaptionTracks(url);
   if (!tracks?.length) {
     throw new IngestError(
-      "We couldn't pull captions for this video from our servers. Add it from the app on your phone instead — that route works.",
+      "We couldn't pull captions for this video from our servers. Add it from the app on your phone instead. That route works.",
     );
   }
 

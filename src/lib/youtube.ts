@@ -72,7 +72,7 @@ export async function fetchTranscript(url: string): Promise<string | null> {
 /**
  * Parse caption payloads into "[m:ss] line" rows. YouTube may return json3
  * (events/segs) or srv3 timedtext XML (<p t="ms">…</p>) regardless of the
- * fmt param, depending on client type — handle both.
+ * fmt param, depending on client type; handle both.
  */
 export function parseCaptions(payload: string): string[] {
   const lines: string[] = [];

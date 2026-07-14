@@ -1,6 +1,6 @@
 // Source detail (spec §6): markdown notes + "quiz me on just this" + card
-// list with edit/suspend/delete. This is also the post-ingestion trim step —
-// cards never enter the queue silently (spec §3.7)… they enter as `new`, and
+// list with edit/suspend/delete. This is also the post-ingestion trim step:
+// cards never enter the queue silently (spec §3.7). They enter as `new`, and
 // this screen is where you prune before they surface.
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";

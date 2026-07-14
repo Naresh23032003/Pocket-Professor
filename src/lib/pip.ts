@@ -9,17 +9,17 @@ export const pip = {
   freePracticeNote: "Doesn't affect your schedule",
   learnMoreLabel: "Learn more new cards",
   sttUnclearOnce:
-    "I couldn't quite catch that — noisy room, maybe. Want to type it instead?",
+    "I couldn't quite catch that. Noisy room, maybe. Want to type it instead?",
   suggestHoldToTalk:
-    "The mic keeps missing you. Hold-to-talk is steadier — want to switch? It's in settings.",
-  gradeFail: "I couldn't grade that one — check the answer and grade yourself.",
+    "The mic keeps missing you. Hold-to-talk is steadier. Want to switch? It's in settings.",
+  gradeFail: "I couldn't grade that one. Check the answer and grade yourself.",
   notificationOffer:
     "Want a quiet daily reminder? One per day, you pick the time.",
   autoQuietedNotice:
     "Reminders weren't landing, so I've switched to a weekly summary. Turn daily back on anytime in settings.",
 } as const;
 
-/** "{n} cards due · about {m} min" — informative, never emotional leverage. */
+/** "{n} cards due · about {m} min", informative, never emotional leverage. */
 export function notificationBody(due: number, minutes: number): string {
   return `${due} card${due === 1 ? "" : "s"} due · about ${minutes} min`;
 }

@@ -1,5 +1,5 @@
 // FSRS scheduling via ts-fsrs (spec §4): default parameters, retention 0.9.
-// State lives in Postgres (card_state); this module is pure — map row in,
+// State lives in Postgres (card_state); this module is pure: map row in,
 // review, map row out.
 import {
   createEmptyCard,
@@ -71,7 +71,7 @@ export interface ScheduledReview {
     "stability" | "difficulty" | "due" | "reps" | "lapses" | "last_review"
   >;
   lifecycle: CardLifecycle;
-  /** e.g. "8 days" — for the FSRS grade chip on the feedback screen. */
+  /** e.g. "8 days", for the FSRS grade chip on the feedback screen. */
   nextIntervalLabel: string;
 }
 

@@ -1,4 +1,4 @@
-// Onboarding (spec §6): 3 steps max — tracks → goal/exam → first content.
+// Onboarding (spec §6): 3 steps max: tracks, goal/exam, first content.
 // Notification permission is deliberately NOT requested here (spec §7.2).
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";

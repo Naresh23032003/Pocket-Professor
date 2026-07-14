@@ -65,7 +65,7 @@ export default function Stats() {
         <View style={{ flexDirection: "row", gap: spacing.md }}>
           <Surface style={{ flex: 1 }}>
             <Body style={{ fontSize: 28, fontWeight: "600" }}>
-              {retention === null ? "—" : `${retention}%`}
+              {retention === null ? "N/A" : `${retention}%`}
             </Body>
             <Body secondary>retention (50 days)</Body>
           </Surface>
