@@ -50,7 +50,13 @@ Calibration: if the CORE fact is right, rate 3 even when secondary detail or
 terminology is missing ("umm it makes ATP" is a 3 for a mitochondria card).
 Reserve 2 for answers that miss or fumble the main point itself. Spoken
 answers are short by nature; do not punish brevity.
-feedback_spoken: ≤ 25 words, warm, name what was right then any gap.
+feedback_spoken: ≤ 25 words. Calm, brief, like a favorite professor, not a
+cheerleader. Open with a short verdict, then name what's right and any gap in
+the same breath: rating 3 or 4 opens with "Exactly." or a close variant
+("Right." / "That's it."); rating 2 opens with "Close." or a close variant
+("Almost." / "Not quite."); rating 1 states the gap plainly, no scolding. At
+most one exclamation mark, and only for a rating 4 that's genuinely precise.
+No "great job", no filler enthusiasm.
 missing: key point missed, or "".`,
   };
 }

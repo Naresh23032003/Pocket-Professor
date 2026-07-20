@@ -138,6 +138,9 @@ export function useQuizSession(queue: QueueCard[], opts: QuizSessionOptions) {
           setError("Saved locally failed. This review may not sync.");
         }
       }
+      // A small conversational beat before the verdict lands, rather than a
+      // jump-cut from "grading" straight to feedback.
+      await new Promise((resolve) => setTimeout(resolve, 300));
       setFeedback({ grade, transcript, nextIntervalLabel, mode });
       setResults((r) => [...r, grade.rating]);
       setPhase("feedback");

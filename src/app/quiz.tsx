@@ -2,16 +2,21 @@
 // No timer pressure, no hearts, no lives.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
 import { MicButton } from "@/components/mic-button";
+import { PipMascot } from "@/components/pip-mascot";
 import { Body, Chip, PPButton, ProgressBar, Screen, Surface } from "@/components/ui";
 import { useColors } from "@/hooks/use-colors";
 import { useQuizSession } from "@/hooks/use-quiz-session";
@@ -20,7 +25,7 @@ import {
   requestPermissionInContext,
   rescheduleReminder,
 } from "@/lib/notifications";
-import { pip } from "@/lib/pip";
+import { nextReviewLine, pip } from "@/lib/pip";
 import { pickFreePractice, type QueueCard } from "@/lib/queue";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
@@ -33,6 +38,11 @@ const RATING_LABELS: Record<Rating, string> = {
   3: "Good",
   4: "Easy",
 };
+
+// The session-end fill+fade is a one-time celebratory beat, not interactive
+// chrome, so it's the one deliberate exception to motionMs's 250ms cap.
+const SESSION_END_FILL_MS = 800;
+const SESSION_END_FADE_MS = 250;
 
 export default function Quiz() {
   // Gate before any session hooks run: `today` must exist below.
@@ -92,6 +102,44 @@ function QuizInner() {
     },
   });
 
+  const [showDoneContent, setShowDoneContent] = useState(false);
+  const finishFill = useRef(
+    new Animated.Value(session.total ? session.index / session.total : 0),
+  ).current;
+  const finishOpacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (session.phase !== "done") {
+      setShowDoneContent(false);
+      return;
+    }
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled().then((reduceMotion) => {
+      if (cancelled) return;
+      if (reduceMotion) {
+        setShowDoneContent(true);
+        return;
+      }
+      Animated.sequence([
+        Animated.timing(finishFill, {
+          toValue: 1,
+          duration: SESSION_END_FILL_MS,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: false,
+        }),
+        Animated.timing(finishOpacity, {
+          toValue: 0,
+          duration: SESSION_END_FADE_MS,
+          useNativeDriver: true,
+        }),
+      ]).start(() => setShowDoneContent(true));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.phase]);
+
   async function acceptReminder() {
     if (!today) return;
     const granted = await requestPermissionInContext();
@@ -107,37 +155,73 @@ function QuizInner() {
   if (!today) return <Screen />; // gate above guarantees this; narrows the type
 
   // ---------- Done ----------
+  // The progress bar finishes its own arc (fill to 100%, then fade) before
+  // the done screen appears, instead of jump-cutting straight to it.
+  if (session.phase === "done" && !showDoneContent) {
+    return (
+      <Screen>
+        <Animated.View style={{ opacity: finishOpacity, marginTop: spacing.xl }}>
+          <View
+            style={{
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: colors.border,
+              overflow: "hidden",
+            }}
+          >
+            <Animated.View
+              style={{
+                height: "100%",
+                borderRadius: 2,
+                backgroundColor: colors.accent,
+                width: finishFill.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ["0%", "100%"],
+                }),
+              }}
+            />
+          </View>
+        </Animated.View>
+      </Screen>
+    );
+  }
+
+  // One primary CTA, pinned bottom; everything else is a quiet text link so
+  // nothing competes with it (spec §9).
   if (session.phase === "done") {
     return (
-      <Screen style={{ justifyContent: "center", gap: spacing.lg }}>
+      <Screen style={{ gap: spacing.lg, paddingTop: spacing.xl }}>
+        <PipMascot pose="celebrating" size={64} />
         <Body style={{ fontSize: 28, fontWeight: "600" }}>{session.signoff}</Body>
         {session.results.length > 0 ? (
           <Body secondary>
             {session.results.filter((r) => r >= 3).length} of {session.results.length} solid.
           </Body>
         ) : null}
+
+        <View style={{ flex: 1 }} />
+
         {offerReminder ? (
           <Surface style={{ gap: spacing.sm }}>
             <Body>{pip.notificationOffer}</Body>
             <PPButton label="Yes, remind me at 9:00" variant="secondary" onPress={acceptReminder} />
             <PPButton label="No thanks" variant="quiet" onPress={() => setOfferReminder(false)} />
           </Surface>
-        ) : null}
-        {affectsSchedule ? (
-          <View style={{ gap: spacing.sm }}>
-            <PPButton
-              label={pip.learnMoreLabel}
-              variant="secondary"
-              onPress={() => router.replace("/quiz?mode=ahead")}
-            />
-            <PPButton
-              label={`${pip.freePracticeLabel} · ${pip.freePracticeNote}`}
-              variant="quiet"
-              onPress={() => router.replace("/quiz?mode=free")}
-            />
-          </View>
-        ) : null}
-        <PPButton label="Back to Today" onPress={() => router.dismissTo("/")} />
+        ) : (
+          <>
+            {affectsSchedule ? (
+              <View style={{ flexDirection: "row", justifyContent: "center", gap: spacing.xl }}>
+                <Pressable onPress={() => router.replace("/quiz?mode=ahead")} style={{ minHeight: 32 }}>
+                  <Body secondary style={{ color: colors.accent }}>{pip.learnMoreLabel}</Body>
+                </Pressable>
+                <Pressable onPress={() => router.replace("/quiz?mode=free")} style={{ minHeight: 32 }}>
+                  <Body secondary style={{ color: colors.accent }}>{pip.freePracticeLabel}</Body>
+                </Pressable>
+              </View>
+            ) : null}
+            <PPButton label="Back to Today" onPress={() => router.dismissTo("/")} />
+          </>
+        )}
       </Screen>
     );
   }
@@ -202,7 +286,7 @@ function QuizInner() {
             <Body>Answer: {session.current?.card.answer}</Body>
             {fb.grade.missing ? <Body secondary>Missed: {fb.grade.missing}</Body> : null}
             {fb.nextIntervalLabel ? (
-              <Body secondary>next review in {fb.nextIntervalLabel}</Body>
+              <Body secondary>{nextReviewLine(fb.nextIntervalLabel)}</Body>
             ) : null}
             <View style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}>
               {([1, 2, 3, 4] as Rating[]).map((r) => (
@@ -268,7 +352,7 @@ function QuizInner() {
                 onPressIn={session.startRecording}
                 onPressOut={session.stopAndSubmit}
               />
-              <PPButton label="⌨ Type instead" variant="quiet" onPress={() => setTypedMode(true)} />
+              <PPButton label="Type instead" variant="quiet" onPress={() => setTypedMode(true)} />
             </View>
           )
         ) : null}

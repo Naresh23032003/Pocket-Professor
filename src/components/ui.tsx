@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextStyle,
@@ -89,16 +90,23 @@ export function Title({ children }: PropsWithChildren) {
   );
 }
 
+// Larger devices (tablets, unfolded foldables) get a touch more body size;
+// it reads as cramped otherwise at arm's length.
+const LARGE_DEVICE_WIDTH = 768;
+
 export function Body({
   children,
   secondary,
   style,
 }: PropsWithChildren<{ secondary?: boolean; style?: StyleProp<TextStyle> }>) {
   const colors = useColors();
+  const { width } = useWindowDimensions();
+  const bodyFontSize = width >= LARGE_DEVICE_WIDTH ? 17 : type.body.fontSize;
   return (
     <Text
       style={[
         secondary ? (type.secondary as TextStyle) : (type.body as TextStyle),
+        secondary ? null : { fontSize: bodyFontSize },
         { color: secondary ? colors.textSecondary : colors.text },
         style,
       ]}
@@ -108,10 +116,12 @@ export function Body({
   );
 }
 
+/** flat: whitespace does the separating instead of a hairline border (spec §9). */
 export function Surface({
   children,
   style,
-}: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  flat,
+}: PropsWithChildren<{ style?: StyleProp<ViewStyle>; flat?: boolean }>) {
   const colors = useColors();
   return (
     <View
@@ -119,7 +129,7 @@ export function Surface({
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
-          borderWidth: StyleSheet.hairlineWidth,
+          borderWidth: flat ? 0 : StyleSheet.hairlineWidth,
           borderRadius: radius.card,
           padding: spacing.lg,
         },
@@ -147,10 +157,26 @@ export function PPButton({
   accessibilityHint?: string;
 }) {
   const colors = useColors();
-  const background =
-    variant === "primary" ? colors.accent : variant === "secondary" ? colors.accentSoft : "transparent";
-  const textColor =
-    variant === "primary" ? "#FFFFFF" : variant === "secondary" ? colors.accent : colors.textSecondary;
+  // Disabled state uses muted colors, not opacity: layered opacity renders
+  // as a lighter stripe over the label on react-native-web.
+  const background = disabled
+    ? variant === "primary"
+      ? colors.accentSoft
+      : variant === "secondary"
+        ? colors.accentSoft
+        : "transparent"
+    : variant === "primary"
+      ? colors.accent
+      : variant === "secondary"
+        ? colors.accentSoft
+        : "transparent";
+  const textColor = disabled
+    ? colors.textSecondary
+    : variant === "primary"
+      ? "#FFFFFF"
+      : variant === "secondary"
+        ? colors.accent
+        : colors.textSecondary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -166,7 +192,7 @@ export function PPButton({
         justifyContent: "center",
         paddingHorizontal: spacing.lg,
         paddingVertical: spacing.md,
-        opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+        opacity: pressed ? 0.85 : 1,
       })}
     >
       {loading ? (

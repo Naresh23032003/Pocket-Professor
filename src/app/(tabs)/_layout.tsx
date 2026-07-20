@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
-import type { ColorValue } from "react-native";
+import { Platform, type ColorValue } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -22,6 +22,9 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
+          // Web has no bottom safe-area inset; without explicit height the
+          // labels get clipped.
+          ...(Platform.OS === "web" ? { height: 64, paddingBottom: 8, paddingTop: 6 } : null),
         },
       }}
     >

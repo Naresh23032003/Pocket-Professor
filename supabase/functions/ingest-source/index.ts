@@ -3,8 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { chat, MODELS } from "../_shared/groq.ts";
 import { cardGenerationPrompt } from "../_shared/prompts.ts";
-
-const CHUNK_CHARS = 12_000; // ~3k tokens
+import { chunkText, cleanText } from "../_shared/text.ts";
 
 interface GeneratedCard {
   question: string;
@@ -55,7 +54,7 @@ Deno.serve(async (req) => {
     }
 
     // 2. Clean + chunk.
-    const chunks = chunkText(cleanText(rawText), CHUNK_CHARS);
+    const chunks = chunkText(cleanText(rawText));
 
     // 3. LLM pass per chunk → summary section + cards.
     const summaryParts: string[] = [];
@@ -138,30 +137,6 @@ function json(body: unknown, status = 200): Response {
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
-}
-
-function cleanText(text: string): string {
-  return text
-    .replace(/\[(music|applause|laughter)\]/gi, "")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function chunkText(text: string, size: number): string[] {
-  const chunks: string[] = [];
-  let start = 0;
-  while (start < text.length) {
-    let end = Math.min(start + size, text.length);
-    // Break on a sentence boundary when possible.
-    if (end < text.length) {
-      const cut = text.lastIndexOf(". ", end);
-      if (cut > start + size / 2) end = cut + 1;
-    }
-    chunks.push(text.slice(start, end));
-    start = end;
-  }
-  return chunks;
 }
 
 interface CaptionTrack {
@@ -291,17 +266,42 @@ async function watchPageCaptionTracks(url: string): Promise<CaptionTrack[] | nul
   }
 }
 
-/** Download a PDF from storage and extract its text. */
+/**
+ * Extract text for a PDF source. The url is either a storage path from the
+ * in-app picker or, when it starts with http, a pasted web link (arxiv etc.)
+ * fetched directly.
+ */
 async function extractPdfText(
   admin: ReturnType<typeof createClient>,
   storagePath: string | null,
 ): Promise<string> {
   if (!storagePath) throw new IngestError("No file was provided for this PDF.");
-  const { data, error } = await admin.storage.from("uploads").download(storagePath);
-  if (error || !data) throw new IngestError("We couldn't download this PDF from storage.");
+
+  let bytes: Uint8Array;
+  if (/^https?:\/\//.test(storagePath)) {
+    const res = await fetch(storagePath, { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!res.ok) throw new IngestError("We couldn't fetch that link. Check that it's public.");
+    bytes = new Uint8Array(await res.arrayBuffer());
+    const isPdf =
+      res.headers.get("content-type")?.includes("pdf") ||
+      (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46);
+    if (!isPdf) {
+      // Not a PDF: treat it as a web page and strip the markup.
+      return new TextDecoder()
+        .decode(bytes)
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+  } else {
+    const { data, error } = await admin.storage.from("uploads").download(storagePath);
+    if (error || !data) throw new IngestError("We couldn't download this PDF from storage.");
+    bytes = new Uint8Array(await data.arrayBuffer());
+  }
+
   const { extractText } = await import("npm:unpdf@0.11.0");
-  const { text } = await extractText(new Uint8Array(await data.arrayBuffer()), {
-    mergePages: true,
-  });
+  const { text } = await extractText(bytes, { mergePages: true });
   return text;
 }

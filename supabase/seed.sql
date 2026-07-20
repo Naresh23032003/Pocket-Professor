@@ -14,10 +14,5 @@ insert into catalog_items (track_template, title, author, url, kind, blurb, orde
 ('Data science', 'Linear Algebra (Essence of)', '3Blue1Brown', 'https://www.youtube.com/playlist?list=PLZHQObOWTQDPD3MizzM2xVFitgF8hE_ab', 'playlist', 'The geometric intuition behind every matrix you will ever multiply.', 3),
 
 -- Data engineering
-('Data engineering', 'Designing Data-Intensive Applications (talks)', 'Martin Kleppmann', 'https://www.youtube.com/playlist?list=PL4Q4HssKcxYsTTqDdRs6tR4a1EJ2P3bJg', 'playlist', 'The ideas behind the book every data engineer gets told to read.', 1),
-('Data engineering', 'Database Systems (CMU 15-445)', 'Andy Pavlo', 'https://www.youtube.com/playlist?list=PLSE8ODhjZXjbj8BMuIrRcacnQh20hmY9g', 'playlist', 'How databases actually work, from a professor who clearly loves them.', 2),
-
--- Quantum computing
-('Quantum computing', 'Quantum Computation (MIT OCW 8.370)', 'Peter Shor & Isaac Chuang', 'https://ocw.mit.edu/courses/8-370x-quantum-information-science-i-spring-2018/', 'pdf_link', 'Quantum information from the people who invented chunks of it.', 1),
-('Quantum computing', 'Quantum computing for the very curious', 'Michael Nielsen & Andy Matuschak', 'https://quantum.country/qcvc', 'pdf_link', 'A mnemonic essay, literally built around spaced repetition. Perfect fit.', 2),
-('Quantum computing', 'But what is quantum computing?', '3Blue1Brown', 'https://www.youtube.com/watch?v=RQWpF2Gb-gU', 'youtube', 'Grover''s algorithm explained visually, without the hype.', 3);
+('Data engineering', 'Distributed Systems (Kleppmann lectures)', 'Martin Kleppmann', 'https://www.youtube.com/playlist?list=PLeKd45zvjcDFUEv_ohr_HdUFe97RItdiB', 'playlist', 'The DDIA author teaching distributed systems at Cambridge. The ideas behind the book every data engineer gets told to read.', 1),
+('Data engineering', 'Database Systems (CMU 15-445)', 'Andy Pavlo', 'https://www.youtube.com/playlist?list=PLSE8ODhjZXjbj8BMuIrRcacnQh20hmY9g', 'playlist', 'How databases actually work, from a professor who clearly loves them.', 2);

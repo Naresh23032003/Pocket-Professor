@@ -47,6 +47,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         sessionDoneToday:
           today.studyDaysThisWeek.has(todayIso) && queue.cards.length === 0,
       });
+    } catch (err) {
+      // Keep the last good data; screens surface their own failure states.
+      console.warn("refresh failed", err);
     } finally {
       set({ loading: false });
     }

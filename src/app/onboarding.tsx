@@ -5,18 +5,13 @@ import { useEffect, useState } from "react";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Body, Chip, PPButton, Screen, Surface, Title } from "@/components/ui";
 import { useColors } from "@/hooks/use-colors";
-import { addSource } from "@/lib/api";
+import { addCatalogSource, addSource } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { radius, spacing } from "@/lib/theme";
 import type { CatalogItem } from "@/lib/types";
 
-const SEED_TRACKS = [
-  "Data science",
-  "Machine learning",
-  "Data engineering",
-  "Quantum computing",
-];
+const SEED_TRACKS = ["Machine learning", "Data science", "Data engineering"];
 
 export default function Onboarding() {
   const colors = useColors();
@@ -30,11 +25,14 @@ export default function Onboarding() {
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [pastedUrl, setPastedUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    // Explicit columns: summary_md holds full precomputed course notes and
+    // would bloat this list fetch.
     supabase
       .from("catalog_items")
-      .select("*")
+      .select("id,track_template,title,author,url,kind,blurb,order_rank")
       .order("order_rank")
       .then(({ data }) => setCatalog((data ?? []) as CatalogItem[]));
   }, []);
@@ -46,6 +44,7 @@ export default function Onboarding() {
   async function saveTracks() {
     if (!userId) return;
     setBusy(true);
+    setNotice(null);
     try {
       const names = [...selected];
       if (customTrack.trim()) names.push(customTrack.trim());
@@ -58,6 +57,8 @@ export default function Onboarding() {
       for (const t of data ?? []) ids[t.name] = t.id;
       setTrackIds(ids);
       setStep(2);
+    } catch {
+      setNotice("Couldn't save your tracks. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -69,13 +70,7 @@ export default function Onboarding() {
     if (!trackId) return;
     setBusy(true);
     try {
-      await addSource({
-        userId,
-        trackId,
-        kind: item.kind === "pdf_link" ? "pdf" : "youtube",
-        title: item.title ?? "Untitled",
-        url: item.url,
-      });
+      await addCatalogSource({ userId, trackId, item });
       await refresh();
       router.replace("/");
     } finally {
@@ -159,6 +154,7 @@ export default function Onboarding() {
           onChangeText={setGoal}
         />
         <View style={{ flex: 1 }} />
+        {notice ? <Body secondary>{notice}</Body> : null}
         <PPButton label="Continue" onPress={saveTracks} loading={busy} />
       </Screen>
     );

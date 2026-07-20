@@ -2,8 +2,10 @@
 // No infinite feeds, nothing else demanding attention.
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { PipMascot } from "@/components/pip-mascot";
 import { Body, PPButton, Screen, Surface, Title } from "@/components/ui";
+import { useColors } from "@/hooks/use-colors";
 import { WeekDots } from "@/components/week-dots";
 import { consumeAutoQuietedNotice } from "@/lib/notifications";
 import { pip } from "@/lib/pip";
@@ -12,6 +14,7 @@ import { spacing } from "@/lib/theme";
 
 export default function Today() {
   const router = useRouter();
+  const colors = useColors();
   const { today, queue, loading, refresh, sessionDoneToday } = useAppStore();
   const [quietNotice, setQuietNotice] = useState(false);
 
@@ -26,9 +29,18 @@ export default function Today() {
   }, []);
 
   const hasWork = (queue?.cards.length ?? 0) > 0;
-  const greeting = today?.profile.display_name
-    ? `Hi, ${today.profile.display_name}`
-    : "Today";
+  const greeting = hasWork
+    ? pip.ready
+    : today?.profile.display_name
+      ? `Hi, ${today.profile.display_name}`
+      : "Today";
+  const topics = today
+    ? [...new Set(
+        queue?.cards
+          .map((c) => today.tracks.find((t) => t.id === c.card.track_id)?.name)
+          .filter((n): n is string => !!n),
+      )]
+    : [];
 
   return (
     <Screen>
@@ -37,10 +49,11 @@ export default function Today() {
         contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}
         showsVerticalScrollIndicator={false}
       >
+        <PipMascot pose={hasWork ? "greeting" : sessionDoneToday ? "allClear" : "greeting"} size={56} />
         <Title>{greeting}</Title>
 
         {quietNotice ? (
-          <Surface>
+          <Surface flat>
             <Body secondary>{pip.autoQuietedNotice}</Body>
           </Surface>
         ) : null}
@@ -48,33 +61,26 @@ export default function Today() {
         <Surface style={{ gap: spacing.md }}>
           {hasWork ? (
             <>
-              <Body style={{ fontSize: 28, fontWeight: "600" }}>
-                {queue!.cards.length} card{queue!.cards.length === 1 ? "" : "s"} today
+              <Body style={{ fontSize: 20, fontWeight: "600" }}>
+                You'll revisit:{" "}
+                {topics.length
+                  ? topics.join(", ")
+                  : `${queue!.cards.length} card${queue!.cards.length === 1 ? "" : "s"}`}
               </Body>
-              <Body secondary>
-                {queue!.dueCount} review{queue!.dueCount === 1 ? "" : "s"} ·{" "}
-                {queue!.newCount} new · about {queue!.estimatedMinutes} min
-              </Body>
-              {queue!.overflow > 0 ? (
-                <Body secondary>and {queue!.overflow} more if you're feeling it</Body>
-              ) : null}
-              <PPButton label="Start" onPress={() => router.push("/quiz?mode=daily")} />
+              <Body secondary>about {queue!.estimatedMinutes} min</Body>
+              <PPButton label={pip.letsBegin} onPress={() => router.push("/quiz?mode=daily")} />
             </>
           ) : (
             <>
               <Body style={{ fontSize: 20, fontWeight: "600" }}>{pip.allClear}</Body>
               {sessionDoneToday ? (
-                <View style={{ gap: spacing.sm }}>
-                  <PPButton
-                    label={pip.learnMoreLabel}
-                    variant="secondary"
-                    onPress={() => router.push("/quiz?mode=ahead")}
-                  />
-                  <PPButton
-                    label={`${pip.freePracticeLabel} · ${pip.freePracticeNote}`}
-                    variant="quiet"
-                    onPress={() => router.push("/quiz?mode=free")}
-                  />
+                <View style={{ flexDirection: "row", gap: spacing.xl }}>
+                  <Pressable onPress={() => router.push("/quiz?mode=ahead")} style={{ minHeight: 32 }}>
+                    <Body secondary style={{ color: colors.accent }}>{pip.learnMoreLabel}</Body>
+                  </Pressable>
+                  <Pressable onPress={() => router.push("/quiz?mode=free")} style={{ minHeight: 32 }}>
+                    <Body secondary style={{ color: colors.accent }}>{pip.freePracticeLabel}</Body>
+                  </Pressable>
                 </View>
               ) : (
                 <PPButton
@@ -96,7 +102,7 @@ export default function Today() {
             ? Math.round((mastered / trackCards.length) * 100)
             : 0;
           return (
-            <Surface key={track.id}>
+            <Surface key={track.id} flat>
               <Body style={{ fontWeight: "600" }}>{track.name}</Body>
               <Body secondary>
                 {trackCards.length === 0

@@ -18,29 +18,31 @@ export function WeekDots({ studyDays }: { studyDays: Set<string> }) {
   }
   const filled = days.filter((d) => studyDays.has(d.iso)).length;
 
+  const caption =
+    filled === 0
+      ? "A quiet week so far."
+      : `You showed up ${filled} day${filled === 1 ? "" : "s"} this week. That's enough.`;
+
   return (
-    <View
-      accessibilityLabel={`Studied ${filled} of the last 7 days`}
-      style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}
-    >
-      {days.map((d) => (
-        <View key={d.iso} style={{ alignItems: "center", gap: 4 }}>
-          <View
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 5,
-              backgroundColor: studyDays.has(d.iso) ? colors.accent : colors.border,
-              borderWidth: d.isToday ? 1.5 : 0,
-              borderColor: colors.accent,
-            }}
-          />
-          <Text style={{ fontSize: 10, color: colors.textSecondary }}>{d.label}</Text>
-        </View>
-      ))}
-      <Text style={{ fontSize: 13, color: colors.textSecondary, marginLeft: spacing.sm }}>
-        {filled}/7 days
-      </Text>
+    <View accessibilityLabel={caption} style={{ gap: spacing.xs }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+        {days.map((d) => (
+          <View key={d.iso} style={{ alignItems: "center", gap: 4 }}>
+            <View
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: studyDays.has(d.iso) ? colors.accent : colors.border,
+                borderWidth: d.isToday ? 1.5 : 0,
+                borderColor: colors.accent,
+              }}
+            />
+            <Text style={{ fontSize: 10, color: colors.textSecondary }}>{d.label}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={{ fontSize: 13, color: colors.textSecondary }}>{caption}</Text>
     </View>
   );
 }

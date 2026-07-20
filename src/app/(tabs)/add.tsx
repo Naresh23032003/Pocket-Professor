@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Body, Chip, PPButton, Screen, Surface, Title } from "@/components/ui";
 import { useColors } from "@/hooks/use-colors";
-import { addSource } from "@/lib/api";
+import { addCatalogSource, addSource } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { radius, spacing } from "@/lib/theme";
@@ -12,7 +12,7 @@ import type { CatalogItem } from "@/lib/types";
 
 export default function Add() {
   const colors = useColors();
-  const { today, userId } = useAppStore();
+  const { today, userId, refresh } = useAppStore();
   const [url, setUrl] = useState("");
   const [trackId, setTrackId] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -22,13 +22,27 @@ export default function Add() {
   const tracks = today?.tracks ?? [];
   const activeTrack = trackId ?? tracks[0]?.id ?? null;
 
+  // This screen can be the first one loaded (deep link, web reload); it
+  // can't rely on the Today screen having populated the store.
   useEffect(() => {
+    if (userId && !today) refresh();
+  }, [userId, today, refresh]);
+
+  useEffect(() => {
+    // Explicit columns: summary_md holds full precomputed course notes and
+    // would bloat this list fetch.
     supabase
       .from("catalog_items")
-      .select("*")
+      .select("id,track_template,title,author,url,kind,blurb,order_rank")
       .order("order_rank")
       .then(({ data }) => setCatalog((data ?? []) as CatalogItem[]));
   }, []);
+
+  // Show picks for the streams the user actually chose, in their track
+  // order; fall back to everything for users with custom tracks only.
+  const trackNames = new Set(tracks.map((t) => t.name));
+  const relevantCatalog = catalog.filter((c) => trackNames.has(c.track_template));
+  const visibleCatalog = relevantCatalog.length > 0 ? relevantCatalog : catalog;
 
   async function submitUrl() {
     if (!userId || !activeTrack || !url.trim()) return;
@@ -82,19 +96,43 @@ export default function Add() {
 
   async function ingestCatalogItem(item: CatalogItem) {
     if (!userId || !item.url) return;
-    const target =
-      tracks.find((t) => t.name === item.track_template)?.id ?? activeTrack;
-    if (!target) return;
     setBusy(true);
+    setNotice(null);
     try {
-      await addSource({
-        userId,
-        trackId: target,
-        kind: item.kind === "pdf_link" ? "pdf" : "youtube",
-        title: item.title ?? "Untitled",
-        url: item.url,
-      });
-      setNotice(`Added "${item.title}". Pip is reading.`);
+      // Resolve the target track from the freshest store state, loading it
+      // first if this screen was opened before the Today data arrived.
+      let currentTracks = useAppStore.getState().today?.tracks ?? [];
+      if (currentTracks.length === 0) {
+        await refresh();
+        currentTracks = useAppStore.getState().today?.tracks ?? [];
+      }
+      let target =
+        currentTracks.find((t) => t.name === item.track_template)?.id ??
+        trackId ??
+        currentTracks[0]?.id;
+      if (!target) {
+        // No tracks at all (e.g. onboarding was abandoned): a curated pick
+        // implies its stream, so create that track on the spot.
+        const { data, error } = await supabase
+          .from("tracks")
+          .insert({ user_id: userId, name: item.track_template })
+          .select()
+          .single();
+        if (error || !data) {
+          setNotice("Couldn't set up your track. Check your connection and try again.");
+          return;
+        }
+        target = data.id as string;
+      }
+      const { instant } = await addCatalogSource({ userId, trackId: target, item });
+      await refresh();
+      setNotice(
+        instant
+          ? `Added "${item.title}". Cards are ready in your Library.`
+          : `Added "${item.title}". Pip is reading.`,
+      );
+    } catch {
+      setNotice(`Couldn't add "${item.title}". Check your connection and try again.`);
     } finally {
       setBusy(false);
     }
@@ -126,7 +164,7 @@ export default function Add() {
             fontSize: 16,
             minHeight: 44,
           }}
-          placeholder="Paste a YouTube link"
+          placeholder="Paste a YouTube or PDF link"
           placeholderTextColor={colors.textSecondary}
           autoCapitalize="none"
           value={url}
@@ -138,9 +176,9 @@ export default function Add() {
         {notice ? <Body secondary>{notice}</Body> : null}
 
         <Body secondary style={{ marginTop: spacing.md, fontWeight: "600" }}>
-          Curated picks
+          Curated picks for your streams
         </Body>
-        {catalog.map((item) => (
+        {visibleCatalog.map((item) => (
           <Pressable key={item.id} onPress={() => ingestCatalogItem(item)} disabled={busy}>
             <Surface>
               <Body style={{ fontWeight: "600" }}>{item.title}</Body>

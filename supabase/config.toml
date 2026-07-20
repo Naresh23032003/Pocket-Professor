@@ -412,3 +412,8 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+[functions.prepare-catalog]
+# Admin-only precompute endpoint; auth is an x-admin-key check inside the
+# function, so the gateway JWT check is off.
+verify_jwt = false

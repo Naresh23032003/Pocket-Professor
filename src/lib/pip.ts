@@ -1,10 +1,13 @@
-// Pip's voice (spec §9): warm, brief, dryly encouraging. A favorite professor,
-// not a mascot. Sentence case, contractions, ≤1 exclamation mark per session.
-// Banned everywhere: "simply", "easy", "obviously", guilt, urgency, baby talk.
+// Pip's voice (spec §9, docs/pip-voice.md): warm, brief, dryly encouraging.
+// A favorite professor, not a mascot. Sentence case, contractions, ≤1
+// exclamation mark per session. Banned everywhere: "simply", "easy",
+// "obviously", guilt, urgency, baby talk.
 
 export const pip = {
+  ready: "Ready?",
+  letsBegin: "Let's begin",
   sessionDone: "Done. See you tomorrow.",
-  allClear: "All clear. Pip has nothing for you until tomorrow.",
+  allClear: "Everything you've learned is safely scheduled. Enjoy your day.",
   freePracticeLabel: "Free practice",
   freePracticeNote: "Doesn't affect your schedule",
   learnMoreLabel: "Learn more new cards",
@@ -14,10 +17,15 @@ export const pip = {
     "The mic keeps missing you. Hold-to-talk is steadier. Want to switch? It's in settings.",
   gradeFail: "I couldn't grade that one. Check the answer and grade yourself.",
   notificationOffer:
-    "Want a quiet daily reminder? One per day, you pick the time.",
+    "Want a quiet daily reminder? One per day at most, you pick the time.",
   autoQuietedNotice:
     "Reminders weren't landing, so I've switched to a weekly summary. Turn daily back on anytime in settings.",
 } as const;
+
+/** "I'll bring this back before you forget, in {label}." Scheduling, framed as a promise, not a fact. */
+export function nextReviewLine(label: string): string {
+  return `I'll bring this back before you forget, in ${label}.`;
+}
 
 /** "{n} cards due · about {m} min", informative, never emotional leverage. */
 export function notificationBody(due: number, minutes: number): string {

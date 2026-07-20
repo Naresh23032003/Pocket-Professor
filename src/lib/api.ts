@@ -6,6 +6,7 @@ import { fetchTranscript } from "./youtube";
 import type {
   Card,
   CardState,
+  CatalogItem,
   GradeResult,
   Profile,
   Rating,
@@ -28,6 +29,10 @@ export async function fetchTodayData(userId: string): Promise<TodayData> {
   startOfDay.setHours(0, 0, 0, 0);
   const weekAgo = new Date(startOfDay.getTime() - 6 * 86_400_000);
 
+  // Ensure the access token is fresh before fanning out: parallel queries
+  // fired with an expired stored token race the auto-refresh and 401.
+  await supabase.auth.getSession();
+
   const [profileRes, tracksRes, cardsRes, statesRes, weekReviewsRes] =
     await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).single(),
@@ -41,7 +46,11 @@ export async function fetchTodayData(userId: string): Promise<TodayData> {
         .gte("reviewed_at", weekAgo.toISOString()),
     ]);
 
-  if (profileRes.error) throw profileRes.error;
+  // Partial data poisons the whole screen (missing tracks disable Add,
+  // missing states break the queue); fail loudly instead.
+  const firstError =
+    profileRes.error ?? tracksRes.error ?? cardsRes.error ?? statesRes.error ?? weekReviewsRes.error;
+  if (firstError) throw firstError;
 
   const states = new Map<string, CardState>(
     ((statesRes.data ?? []) as CardState[]).map((s) => [s.card_id, s]),
@@ -181,4 +190,33 @@ export async function addSource(args: {
     .catch((err) => console.warn("ingest invoke failed", err));
 
   return data as Source;
+}
+
+/**
+ * Add a curated catalog item. Curated picks have their coursework
+ * precomputed (catalog_cards, via scripts/prepare-catalog.mjs), so the
+ * server copies the ready-made cards into the user's account in one RPC,
+ * with no LLM run. Falls back to live ingestion of the underlying URL for
+ * items that haven't been prepared yet.
+ */
+export async function addCatalogSource(args: {
+  userId: string;
+  trackId: string;
+  item: CatalogItem;
+}): Promise<{ instant: boolean }> {
+  const { data, error } = await supabase.rpc("clone_catalog_item", {
+    item_id: args.item.id,
+    target_track: args.trackId,
+  });
+  if (!error && data) return { instant: true };
+  if (error) console.warn("clone_catalog_item failed, falling back", error);
+
+  await addSource({
+    userId: args.userId,
+    trackId: args.trackId,
+    kind: args.item.kind === "pdf_link" ? "pdf" : "youtube",
+    title: args.item.title ?? "Untitled",
+    url: args.item.url ?? "",
+  });
+  return { instant: false };
 }
